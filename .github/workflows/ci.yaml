@@ -13,6 +13,11 @@ on:
       - main
   merge_group:
   workflow_dispatch:
+    inputs:
+      auto_approve:
+        description: "Apply a fresh plan without review. Leave off to only plan."
+        type: boolean
+        default: false
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
@@ -60,6 +65,7 @@ jobs:
       ${{
         (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
         || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
       }}
     runs-on: ubuntu-26.04
     timeout-minutes: 10
@@ -79,12 +85,18 @@ jobs:
           persist-credentials: false
 
       - name: tofu plan
-        if: ${{ github.event_name == 'pull_request' }}
+        if: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && !inputs.auto_approve) }}
         uses: dflook/tofu-plan@0f690c855ee068cc5d4e0b9f3373b9b7990e73e0 # v3.1.3
+        with:
+          # Manual runs have no PR to comment on.
+          add_github_comment: ${{ github.event_name == 'pull_request' }}
 
       - name: tofu apply
-        if: ${{ github.event_name == 'push' }}
+        if: ${{ github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.auto_approve) }}
         uses: dflook/tofu-apply@cf65a333228c1a4faa7f95bdd4328bf17513e638 # v3.1.3
+        with:
+          # Pushes apply the plan approved on the PR; manual runs apply a fresh one.
+          auto_approve: ${{ github.event_name == 'workflow_dispatch' && inputs.auto_approve }}
 
   status:
     if: ${{ !cancelled() }}
