@@ -1,7 +1,7 @@
 terraform {
   required_providers {
     cloudflare = {
-      source = "opentofu/cloudflare"
+      source  = "opentofu/cloudflare"
       version = "5.30.0"
     }
   }
